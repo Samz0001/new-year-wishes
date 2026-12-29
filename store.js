@@ -4,7 +4,7 @@
 const store = (() => {
   const URL = 'https://sxmemoufhjavqlzlizwa.supabase.co/rest/v1/rpc/';
   const API_KEY = 'sb_publishable_uAMcQ-vtdXxM6qcvwtkVBw_ZOsZyH6E';
-  const KEY = 'new-year-box';                       // this device's unlocked box: { slug, name, code }
+  const KEY = 'new-year-sky';                       // this device's unlocked sky: { slug, name, code, share }
 
   async function rpc(fn, args) {
     const res = await fetch(URL + fn, {
@@ -31,19 +31,19 @@ const store = (() => {
     async unlock(slug, code) {
       code = code.trim().toUpperCase();
       const box = await rpc('open_box', { p_slug: slug, p_code: code });
-      return box && save({ slug: box.slug, name: box.name, code });
+      return box && save({ slug: box.slug, name: box.name, code, share: box.share });
     },
     getPage: slug => rpc('get_box', { p_slug: slug }),
+    /* The sky behind a friend link. It never includes the owner's own link. */
+    getShared: share => rpc('get_shared_box', { p_share: share }),
 
-    async createWish({ to, from, message, cracker, toPage }) {
-      await rpc('drop_wish', { p_box: toPage, p_from: from, p_message: message, p_cracker: cracker, p_from_box: me()?.slug || null });
-      return { to, from, message, cracker, toPage };
-    },
-    /* { open, wishes } for the unlocked box. `message` is null until midnight.
+    sendWish: ({ share, from, message, colour }) => rpc('send_wish',
+      { p_share: share, p_from: from, p_message: message, p_colour: colour, p_from_share: me()?.share || null }),
+    /* { open, wishes } for the unlocked sky. `message` is null until midnight.
        Null when the saved code no longer works. */
     async received() {
       const m = me(), box = m && await rpc('open_box', { p_slug: m.slug, p_code: m.code });
-      return box && { open: box.open, design: box.design, wishes: box.wishes.map(w => ({ ...w, to: box.name, design: box.design })) };
+      return box && { open: box.open, design: box.design, share: box.share, wishes: box.wishes.map(w => ({ ...w, to: box.name })) };
     },
     async setDesign(design) {
       const m = me();

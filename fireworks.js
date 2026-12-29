@@ -78,57 +78,81 @@ class Fireworks {
       for (let i = 0; i < 4; i++) this.spark(x, y, (Math.random() - .5) * 40, 60 + Math.random() * 90, i % 2 ? '#fff3c4' : '#ff9d2e', { life: .45, size: 1.8 });
     });
   }
-  fountain(x, y, colors, dur = 2.1) {
-    return this.run(dur, (t, dt) => {
-      const push = Math.min(t / .6, 1), n = Math.round(260 * dt * (.4 + push));
-      for (let i = 0; i < n; i++) {
-        const s = Math.sqrt(this.h * .62 * 2 * 420) * (.55 + Math.random() * .55) * (.35 + .65 * push), a = (Math.random() - .5) * .42;
-        this.spark(x, y, Math.sin(a) * s, -Math.cos(a) * s, colors[Math.floor(Math.random() * colors.length)], { life: 1.2 + Math.random() * .6, drag: .992, g: 420 });
-      }
-    });
-  }
-  wheel(x, y, colors, dur = 2) {
-    return this.run(dur, (t, dt) => {
-      const n = Math.round(420 * dt), base = t * t * 5 + t * 6;
-      for (let i = 0; i < n; i++) {
-        const arm = i % 3, a = base + arm * 2.094 + Math.random() * .16, s = Math.min(this.w, this.h) * (.55 + Math.random() * .2);
-        this.spark(x + Math.cos(a) * 14, y + Math.sin(a) * 14, Math.cos(a + 1) * s, Math.sin(a + 1) * s, colors[arm % colors.length], { life: .75, drag: .955, g: 30 });
-      }
-    });
-  }
   /* Sparks fly out and settle into the shape of the text. */
   async text(str, cx, cy, maxW, maxH, colors, hold = 3.2) {
-    try { await Promise.all([document.fonts.load('80px Shrikhand', str), document.fonts.load('700 80px Mukta', str)]); } catch {}
+    const { pts, step, w, h } = await textPoints(str, maxW, maxH, 1500);
     this.start();
-    const words = str.trim().split(/\s+/);
-    let lines = [str.trim()];
-    if (words.length > 1 && str.length > 8) {
-      let best = 1, diff = 1e9;
-      for (let i = 1; i < words.length; i++) {
-        const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
-        if (d < diff) { diff = d; best = i; }
-      }
-      lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
-    }
-    const o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true });
-    const font = s => `${s}px Shrikhand, Mukta, sans-serif`;
-    g.font = font(100);
-    const wide = Math.max(...lines.map(l => g.measureText(l).width));
-    const size = Math.min(100 * maxW / wide, maxH / (lines.length * 1.05), 210);
-    o.width = Math.ceil(wide * size / 100 + 24); o.height = Math.ceil(size * 1.05 * lines.length + size * .5);
-    g.font = font(size); g.textAlign = 'center'; g.textBaseline = 'middle';
-    lines.forEach((l, i) => g.fillText(l, o.width / 2, o.height / 2 + (i - (lines.length - 1) / 2) * size * 1.05));
-    const d = g.getImageData(0, 0, o.width, o.height).data;
-    let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) ink++;
-    const step = Math.max(2.6, Math.sqrt(ink / 1500)), pts = [];
-    for (let y = 0; y < o.height; y += step) for (let x = 0; x < o.width; x += step)
-      if (d[(Math.floor(y) * o.width + Math.floor(x)) * 4 + 3] > 128) pts.push([x, y]);
     for (const [x, y] of pts) {
-      const j = () => (Math.random() - .5) * step * .5, tx = cx - o.width / 2 + x + j(), ty = cy - o.height / 2 + y + j();
+      const j = () => (Math.random() - .5) * step * .5, tx = cx - w / 2 + x + j(), ty = cy - h / 2 + y + j();
       this.p.push({ x: cx, y: cy, sx: this.calm ? tx : cx, sy: this.calm ? ty : cy, tx, ty, age: -Math.random() * .12, fly: .7 + Math.random() * .5,
         hold: hold + Math.random() * .5, seed: Math.random() * 6, life: 1.1 + Math.random() * .6, vx: (Math.random() - .5) * 46, vy: Math.random() * -20,
-        g: 85, drag: .985, size: Math.min(step * .82, 4), color: colors[Math.floor((x / o.width) * colors.length) % colors.length] });
+        g: 85, drag: .985, size: Math.min(step * .82, 4), color: colors[Math.floor((x / w) * colors.length) % colors.length] });
     }
+  }
+}
+
+/* Points that fill the shape of `str`, fitted to maxW x maxH. */
+async function textPoints(str, maxW, maxH, dots) {
+  try { await Promise.all([document.fonts.load('80px Shrikhand', str), document.fonts.load('700 80px Mukta', str)]); } catch {}
+  const words = str.trim().split(/\s+/);
+  let lines = [str.trim()];
+  if (words.length > 1 && str.length > 8) {
+    let best = 1, diff = 1e9;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+      if (d < diff) { diff = d; best = i; }
+    }
+    lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+  }
+  const o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true });
+  const font = s => `${s}px Shrikhand, Mukta, sans-serif`;
+  g.font = font(100);
+  const wide = Math.max(...lines.map(l => g.measureText(l).width));
+  const size = Math.min(100 * maxW / wide, maxH / (lines.length * 1.05), 210);
+  o.width = Math.ceil(wide * size / 100 + 24); o.height = Math.ceil(size * 1.05 * lines.length + size * .5);
+  g.font = font(size); g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((l, i) => g.fillText(l, o.width / 2, o.height / 2 + (i - (lines.length - 1) / 2) * size * 1.05));
+  const d = g.getImageData(0, 0, o.width, o.height).data;
+  let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) ink++;
+  const step = Math.max(2.6, Math.sqrt(ink / dots)), pts = [];
+  for (let y = 0; y < o.height; y += step) for (let x = 0; x < o.width; x += step)
+    if (d[(Math.floor(y) * o.width + Math.floor(x)) * 4 + 3] > 128) pts.push([x, y]);
+  return { pts, step, w: o.width, h: o.height };
+}
+
+/* The owner's name written in stars. Changing it makes the stars travel to their new places. */
+class NameStars {
+  constructor(canvas) {
+    this.c = canvas; this.x = canvas.getContext('2d'); this.p = []; this.job = 0; this.last = 0;
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const loop = t => { if (t - this.last > 30) { this.draw(t); this.last = t; } requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+  async set(str, cx, cy, maxW, maxH) {
+    const job = ++this.job, b = this.c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    const { pts, step, w, h } = str ? await textPoints(str, maxW, maxH, 1100) : { pts: [], step: 3, w: 0, h: 0 };
+    if (job !== this.job) return;
+    if (this.c.width !== Math.round(b.width * d) || this.c.height !== Math.round(b.height * d)) { this.c.width = Math.round(b.width * d); this.c.height = Math.round(b.height * d); }
+    this.d = d; this.size = Math.min(step * .42, 2.2);
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+    const jit = () => (Math.random() - .5) * step * .3;
+    this.p = pts.map(([x, y], i) => {
+      const o = this.p[i] || { x: Math.random() * b.width, y: Math.random() * b.height * .7, s: Math.random() * 6.28, k: .5 + Math.random() };
+      return { ...o, tx: cx - w / 2 + x + jit(), ty: cy - h / 2 + y + jit() };
+    });
+    if (this.calm) this.p.forEach(o => { o.x = o.tx; o.y = o.ty; });
+  }
+  draw(t) {
+    const x = this.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.c.width, this.c.height);
+    if (!this.p.length) return;
+    x.scale(this.d, this.d); x.fillStyle = '#fff3cf';
+    for (const o of this.p) {
+      o.x += (o.tx - o.x) * .09; o.y += (o.ty - o.y) * .09;
+      const tw = this.calm ? .9 : .78 + .22 * Math.sin(t / 420 * o.k + o.s), r = this.size * (.75 + .3 * tw * o.k);
+      x.globalAlpha = tw; x.beginPath(); x.arc(o.x, o.y, r, 0, 6.283); x.fill();
+      if (o.k > 1.46 && tw > .86) { x.globalAlpha = (tw - .86) * 6; x.fillRect(o.x - r * 4, o.y - .4, r * 8, .8); x.fillRect(o.x - .4, o.y - r * 4, .8, r * 8); }
+    }
+    x.globalAlpha = 1;
   }
 }
 
