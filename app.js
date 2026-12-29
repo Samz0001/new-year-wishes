@@ -18,6 +18,24 @@ const CRACKERS = {
   chakri: { name: 'Chakri', note: 'Spins, throws colour', colors: ['#76b7ff', '#ff86b0', '#ffe27a'],
     art: `<g fill="#d8291c"><path d="M50 4l9 14-16 3zM96 50l-14 9-3-16zM50 96l-9-14 16-3zM4 50l14-9 3 16z"/></g><circle cx="50" cy="50" r="31" fill="#fff1cf"/><path d="M50 50c0-6 9-5 9 2 0 10-17 11-19-1-2-15 20-20 27-6 7 18-12 33-28 25" fill="none" stroke="#101a44" stroke-width="5" stroke-linecap="round"/>` },
 };
+/* ---------- box designs: "colour-symbol", chosen by the owner ---------- */
+const COLOURS = { red: 'Red', teal: 'Teal', pink: 'Pink', blue: 'Blue', purple: 'Purple' };
+const SYMBOLS = {
+  rocket: ['Rocket', CRACKERS.rocket.art], anar: ['Anar', CRACKERS.anar.art], chakri: ['Chakri', CRACKERS.chakri.art],
+  clock: ['Midnight', `<circle cx="50" cy="50" r="42" fill="#101a44"/><circle cx="50" cy="50" r="34" fill="#fff1cf"/><g stroke="#101a44" stroke-width="4" stroke-linecap="round"><path d="M50 21v4M50 75v4M21 50h4M75 50h4"/><path d="M46.500 51V34" stroke-width="6"/><path d="M53 51V28"/></g><circle cx="50" cy="51" r="5.500" fill="#d8291c"/>`],
+  heart: ['Heart', `<path d="M50 92C18 68 6 52 6 33 6 18 17 9 29 9c9 0 17 5 21 13C54 14 62 9 71 9c12 0 23 9 23 24 0 19-12 35-44 59z" fill="#fff1cf"/><path d="M50 78C27 60 18 48 18 34c0-8 5-13 12-13 9 0 16 7 20 16 4-9 11-16 20-16 7 0 12 5 12 13 0 14-9 26-32 44z" fill="#d8291c"/>`],
+};
+const parts = design => { const [c, y] = (design || '').split('-'); return [COLOURS[c] ? c : 'red', SYMBOLS[y] ? y : 'rocket']; };
+const designPicker = design => {
+  const [c, y] = parts(design);
+  return `<fieldset><legend>Colour</legend><div class="swatches">
+      ${Object.entries(COLOURS).map(([id, n]) => `<label class="swatch c-${id}"><input type="radio" name="colour" value="${id}" aria-label="${n}" ${id === c ? 'checked' : ''}></label>`).join('')}
+    </div></fieldset>
+    <fieldset><legend>Symbol</legend><div class="swatches">
+      ${Object.entries(SYMBOLS).map(([id, [n, art]]) => `<label class="swatch symbol"><input type="radio" name="symbol" value="${id}" aria-label="${n}" ${id === y ? 'checked' : ''}><svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg></label>`).join('')}
+    </div></fieldset>`;
+};
+const picked = form => `${form.colour.value}-${form.symbol.value}`;
 const STARTERS = [
   ['Warm', `May ${YEAR} be kind to you. Thank you for being in my corner this year.`],
   ['Funny', `Same friends, same jokes, new calendar. Happy ${YEAR}! You still owe me chai.`],
@@ -74,17 +92,18 @@ setInterval(() => {
   fw.peony(fw.w * side, fw.h * (.2 + Math.random() * .22), Object.values(CRACKERS)[Math.floor(Math.random() * 3)].colors, .34);
 }, 1700);
 
-function drawBox({ to, from, cracker }, hint) {
+function drawBox({ to, from, design }, hint) {
+  const [colour, symbol] = parts(design);
   boxwrap.className = 'boxwrap';
   boxwrap.innerHTML = `
-    <button class="box ${cracker}" type="button">
+    <button class="box c-${colour}" type="button">
       <svg class="fuse" viewBox="0 0 120 70" aria-hidden="true"><path d="M60 70C60 40 92 52 86 30S56 22 66 4"/><circle r="5"/></svg>
       <span class="label">
         <span class="rays"></span>
         <span class="top"><span>Happy New Year</span><b>${YEAR}</b></span>
-        <svg class="art" viewBox="0 0 100 100" aria-hidden="true">${CRACKERS[cracker].art}</svg>
+        <svg class="art" viewBox="0 0 100 100" aria-hidden="true">${SYMBOLS[symbol][1]}</svg>
         <span class="name"><span>${esc(to || 'Your name')}</span></span>
-        <span class="from">${from === null ? 'Wishes go here' : 'From ' + esc(from || 'you')}</span>
+        <span class="from">${from === null ? 'Messages go here' : 'From ' + esc(from || 'you')}</span>
       </span>
       <span class="striker"></span>
     </button>
@@ -188,22 +207,24 @@ function onSubmit(form, work) {
 let nameHint = '';
 function home() {
   setView('compose');
-  const d = { to: nameHint, from: null, cracker: 'rocket' }, me = store.me();
+  const d = { to: nameHint, from: null, design: 'red-rocket', cracker: 'rocket' }, me = store.me();
   const redraw = () => { drawBox(d, 'Tap the box to see your name go up'); testFire(d, redraw); };
   panel.innerHTML = `<form novalidate>
-    <h1>Make your box. Open it at midnight.</h1>
-    <p class="lead">Friends drop New Year wishes in your box. It stays sealed until 12:00 on 31 December, then every wish goes off with your name in the sky.</p>
+    <h1>Design your box. Open it at midnight.</h1>
+    <p class="lead">Friends leave New Year messages in it. It stays sealed until 12:00 on 31 December, then every message goes off with your name in the sky.</p>
     <label>Your name<input name="who" maxlength="18" autocomplete="given-name" value="${esc(d.to)}"></label>
     <label>Your link<div class="slug"><span>${esc(shown)}</span><input name="slug" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" value="${slugify(d.to)}"></div></label>
+    ${designPicker(d.design)}
     <p class="error" role="alert"></p>
     <button class="primary">Make my box</button>
-    <ol class="steps"><li>Make a box with your name</li><li>Share the link with friends</li><li>Light every wish at 12:00</li></ol>
+    <ol class="steps"><li>Design your box</li><li>Share the link with friends</li><li>Open every message at 12:00</li></ol>
     <a class="quiet" href="${me ? '/me' : '/open'}">${me ? `Go to ${esc(me.name)}’s box` : 'I have an access code'}</a></form>`;
   redraw();
   const form = panel.querySelector('form'); let own = false;
   form.oninput = e => {
     e.target.removeAttribute('aria-invalid'); form.querySelector('.error').textContent = '';
     if (e.target.name === 'slug') { own = !!e.target.value; return; }
+    d.design = picked(form); d.cracker = CRACKERS[form.symbol.value] ? form.symbol.value : 'rocket';
     d.to = form.who.value; if (!own) form.slug.value = slugify(d.to);
     show++; fw.clear(); redraw();
   };
@@ -211,31 +232,31 @@ function home() {
     const name = form.who.value.trim(), slug = form.slug.value = slugify(form.slug.value);
     if (!name) return ['who', 'Add your name.'];
     if (slug.length < 2) return ['slug', 'Type a link name in English letters, like shyam.'];
-    if (RESERVED.test(slug) || !await store.createPage({ slug, name })) return ['slug', `“${slug}” is taken. Try ${slug.slice(0, 18)}-${YEAR}.`];
+    if (RESERVED.test(slug) || !await store.createPage({ slug, name, design: picked(form) })) return ['slug', `“${slug}” is taken. Try ${slug.slice(0, 18)}-${YEAR}.`];
     go('me');
   });
 }
 
-/* /shyam: drop a wish in someone's box */
+/* /shyam: leave a message in someone's box */
 let replyFrom;
 function compose(page) {
   setView('compose');
   const me = store.me(), mine = me?.slug === page.slug;
-  const d = { to: page.name, from: replyFrom ?? (mine ? '' : me?.name ?? ''), message: '', cracker: 'anar' };
+  const d = { to: page.name, from: replyFrom ?? (mine ? '' : me?.name ?? ''), message: '', cracker: 'anar', design: page.design };
   replyFrom = undefined;
   const redraw = () => { drawBox(d, 'Tap the box for a test fire'); testFire(d, redraw); };
   panel.innerHTML = `<form novalidate>
-    <h1>Drop a wish in ${esc(page.name)}’s box</h1>
+    <h1>Write a message for ${esc(page.name)}</h1>
     <p class="lead">${isOpen() ? `Only ${esc(page.name)} can light it and read it.` : `It stays sealed until midnight on 31 December. Only ${esc(page.name)} can open it.`}</p>
     <label>Your name<input name="from" maxlength="18" autocomplete="given-name" value="${esc(d.from)}"></label>
-    <fieldset><legend>Cracker</legend><div class="picks">
+    <fieldset><legend>It opens with a</legend><div class="picks">
       ${Object.entries(CRACKERS).map(([id, c]) => `<label class="pick ${id}"><input type="radio" name="cracker" value="${id}" ${id === d.cracker ? 'checked' : ''}><svg viewBox="0 0 100 100" aria-hidden="true">${c.art}</svg><b>${c.name}</b><small>${c.note}</small></label>`).join('')}
     </div></fieldset>
-    <label>Your wish<textarea name="message" maxlength="280" rows="4">${esc(d.message)}</textarea></label>
+    <label>Your message<textarea name="message" maxlength="280" rows="4">${esc(d.message)}</textarea></label>
     <div class="starters"><span>Need a start?</span>${STARTERS.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join('')}</div>
     <p class="error" role="alert"></p>
     <button class="primary">Drop it in the box</button>
-    ${mine ? '<a class="quiet" href="/me">Go to your box</a>' : `<a class="quiet" href="/open-${page.slug}">Are you ${esc(page.name)}? Go to your box</a>`}
+    ${mine ? '<a class="quiet" href="/me">This is your box. Go to it</a>' : ''}
   </form>`;
   redraw();
   const form = panel.querySelector('form'), err = panel.querySelector('.error');
@@ -249,8 +270,8 @@ function compose(page) {
   onSubmit(form, async () => {
     const c = { to: d.to.trim(), from: d.from.trim(), message: d.message.trim(), cracker: d.cracker };
     if (!c.from) return ['from', 'Add your name so they know who it’s from.'];
-    if (!c.message) return ['message', 'Write a wish, or pick a starter.'];
-    delivered(await store.createWish({ ...c, toPage: page.slug }));
+    if (!c.message) return ['message', 'Write a message, or pick a starter.'];
+    delivered({ ...await store.createWish({ ...c, toPage: page.slug }), design: page.design });
   });
 }
 
@@ -271,8 +292,8 @@ function delivered(w) {
   setView('packed'); drawBox(w, isOpen() ? 'Ready to light' : 'Sealed until midnight, 31 December'); boxwrap.querySelector('.box').disabled = true;
   const me = store.me(); if (!me) nameHint = w.from;
   panel.innerHTML = `<div><h1>It’s in ${esc(w.to)}’s box</h1>
-    <p class="lead">${isOpen() ? 'They can light it now.' : 'They’ll light it when the clock hits 12.'}${me ? '' : ' Now make your own box and get wishes too.'}</p>
-    <a class="primary" href="${me ? '/me' : '/'}">${me ? 'Go to your box' : 'Make my box'}</a>
+    <p class="lead">${isOpen() ? 'They can light it now.' : 'They’ll light it when the clock hits 12.'}${me ? '' : ' Now design your own box and get messages too.'}</p>
+    <a class="primary" href="${me ? '/me' : '/'}">${me ? 'Go to your box' : 'Design my box'}</a>
     <a class="quiet" href="/${w.toPage}">Send ${esc(w.to)} another</a></div>`;
 }
 
@@ -308,23 +329,32 @@ async function mine() {
     drawBox(first, first.opened ? 'Tap to light it again' : 'Tap to open');
     boxwrap.querySelector('.box').onclick = () => go('w-' + first.id);
   } else {
-    const d = { to: me.name, from: null, cracker: 'rocket' }, redraw = () => { drawBox(d, ready ? 'Waiting for the first wish' : 'Sealed until midnight'); testFire(d, redraw); };
+    const d = { to: me.name, from: null, cracker: 'rocket', design: box.design }, redraw = () => { drawBox(d, ready ? 'Waiting for the first message' : 'Sealed until midnight'); testFire(d, redraw); };
     redraw();
   }
-  panel.innerHTML = `<div><h1>${n ? `${n} ${n === 1 ? 'wish' : 'wishes'} in your box, ${esc(me.name)}` : `${esc(me.name)}, your box is ready`}</h1>
+  panel.innerHTML = `<div><h1>${n ? `${n} ${n === 1 ? 'message' : 'messages'} in your box, ${esc(me.name)}` : `${esc(me.name)}, your box is ready`}</h1>
     ${n ? `<ul class="list">${list.map(w => `<li><a class="${w.cracker}" ${ready ? `href="/w-${w.id}"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true">${CRACKERS[w.cracker].art}</svg><b>${esc(w.from)}</b><span>${!ready ? 'Sealed' : w.opened ? 'Opened' : 'Not lit yet'}</span></a></li>`).join('')}</ul>` : ''}
-    <p class="lead">Send this to friends or put it on your status. Anyone with it can drop a wish in your box.</p>
-    ${shareButtons(linkTo(me.slug), 'Drop a New Year wish in my box. I open it at midnight on 31 December:')}
+    <p class="lead">Send this to friends or put it on your status. They can only write a message. Only you can open the box.</p>
+    ${shareButtons(linkTo(me.slug), 'Write me a New Year message. My box opens at midnight on 31 December:')}
     <div class="code"><b>${me.code}</b><span>Your access code. Save it: you need it to open your box on another phone. Don’t share it.</span></div>
+    <details><summary>Change the design</summary><form class="redesign">${designPicker(box.design)}<p class="error" role="alert"></p></form></details>
     <button class="quiet lock" type="button">Lock on this device</button></div>`;
   wireCopy();
+  const re = panel.querySelector('.redesign');
+  re.onsubmit = e => e.preventDefault();
+  re.onchange = async () => {
+    const design = picked(re), b = boxwrap.querySelector('.box'), [c, y] = parts(design);
+    if (b) { b.className = `box c-${c}`; b.querySelector('.art').innerHTML = SYMBOLS[y][1]; }
+    try { await store.setDesign(design); re.querySelector('.error').textContent = ''; }
+    catch { re.querySelector('.error').textContent = 'That didn’t save. Check your connection and pick it again.'; }
+  };
   panel.querySelector('.lock').onclick = () => { const s = me.slug; store.lock(); go('open-' + s); };
 }
 
 async function unlock(slug) {
   const n = ++nav, p = slug && await store.getPage(slug); if (n !== nav) return;
   setView('compose');
-  drawBox({ to: p ? p.name : 'Locked', from: null, cracker: 'chakri' }, 'Enter your access code'); boxwrap.querySelector('.box').disabled = true;
+  drawBox({ to: p ? p.name : 'Locked', from: null, design: p ? p.design : 'purple-clock' }, 'Enter your access code'); boxwrap.querySelector('.box').disabled = true;
   panel.innerHTML = `<form novalidate><h1>Go to your box</h1>
     <p class="lead">Use the access code you got when you made your box.</p>
     <label>Your link name<div class="slug"><span>${esc(shown)}</span><input name="slug" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false" value="${esc(slug)}"></div></label>
@@ -342,7 +372,7 @@ async function unlock(slug) {
 
 function missing() {
   setView('packed'); boxwrap.innerHTML = '';
-  panel.innerHTML = `<div><h1>Nothing here yet</h1><p class="lead">The link may be cut short, or this wish belongs to a box you haven’t unlocked.</p><a class="primary" href="/">Make your own box</a><a class="quiet" href="/open">I have an access code</a></div>`;
+  panel.innerHTML = `<div><h1>Nothing here yet</h1><p class="lead">The link may be cut short, or this message belongs to a box you haven’t unlocked.</p><a class="primary" href="/">Design your own box</a><a class="quiet" href="/open">I have an access code</a></div>`;
 }
 
 function offline() {

@@ -168,3 +168,19 @@ fieldset{border:0;padding:0;min-width:0}
   .brand{font-size:1.1rem;line-height:1.1;white-space:normal;max-width:6.2em}.bar{padding-block:8px}
   .letter{max-height:66svh;padding-block:16px}
 }
+
+/* box designs */
+.c-red{--bg:var(--red);--ray:#ffb51f;--fg:#ffe9b0;--band:var(--night)}
+.c-teal{--bg:var(--teal);--ray:#0a746f;--fg:#ffe9b0;--band:var(--red)}
+.c-pink{--bg:var(--marigold);--ray:#ff8fb1;--fg:var(--night);--band:var(--blue)}
+.c-blue{--bg:var(--blue);--ray:#8ecbff;--fg:#fff1cf;--band:var(--red)}
+.c-purple{--bg:#6a2c91;--ray:#ff86b0;--fg:#ffe9b0;--band:#0a746f}
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:8px;padding:0 7px}
+.swatch{display:grid;place-items:center;height:52px;border:2px solid var(--ink);border-radius:4px;cursor:pointer;background:repeating-conic-gradient(from 4deg,var(--ray) 0 15deg,var(--bg) 15deg 30deg)}
+.symbol{background:#ff9d2e}
+.swatch svg{height:38px}
+.swatch input{position:absolute;opacity:0;pointer-events:none}
+.swatch:has(:checked){box-shadow:0 0 0 3px var(--marigold),0 0 0 7px var(--ink)}
+.swatch:has(:focus-visible){outline:3px solid var(--blue);outline-offset:8px}
+summary{font-weight:700;cursor:pointer;padding:6px 0}
+.redesign{display:grid;gap:18px;padding:8px 0 10px}

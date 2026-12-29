@@ -1,4 +1,4 @@
-/* Data layer: Supabase functions from supabase/setup.sql, called with plain fetch.
+/* Data layer: Supabase functions from the supabase folder, called with plain fetch.
    The publishable key is meant to be public. The tables themselves are closed;
    the access code and the midnight lock are checked inside the database. */
 const store = (() => {
@@ -23,8 +23,8 @@ const store = (() => {
     lock() { localStorage.removeItem(KEY); },
 
     /* Returns null when the link name is taken. */
-    async createPage({ slug, name }) {
-      const box = await rpc('create_box', { p_slug: slug, p_name: name });
+    async createPage({ slug, name, design }) {
+      const box = await rpc('create_box', { p_slug: slug, p_name: name, p_design: design });
       return box && save(box);
     },
     /* Returns null when the name and code don't match. */
@@ -43,7 +43,11 @@ const store = (() => {
        Null when the saved code no longer works. */
     async received() {
       const m = me(), box = m && await rpc('open_box', { p_slug: m.slug, p_code: m.code });
-      return box && { open: box.open, wishes: box.wishes.map(w => ({ ...w, to: box.name })) };
+      return box && { open: box.open, design: box.design, wishes: box.wishes.map(w => ({ ...w, to: box.name, design: box.design })) };
+    },
+    async setDesign(design) {
+      const m = me();
+      if (!m || !await rpc('set_design', { p_slug: m.slug, p_code: m.code, p_design: design })) throw new Error('design not saved');
     },
     async markOpened(id) {
       const m = me();
