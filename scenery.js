@@ -62,12 +62,3 @@ const parts = design => {
   const [a, b, c] = (design || '').split('-');
   return [SKIES[a] ? a : 'midnight', PLACES[b] ? b : 'rooftops', SHAPES[c] ? c : 'lantern'];
 };
-
-/* Moving layer behind each sky. */
-const FX = {
-  midnight: '<i class="shoot"></i><i class="shoot two"></i>',
-  aurora: '<i class="ribbon"></i><i class="ribbon two"></i><i class="ribbon three"></i>',
-  dusk: '<i class="cloud"></i><i class="cloud two"></i><i class="cloud three"></i>',
-  galaxy: '<i class="swirl"></i><i class="shoot"></i>',
-  snow: Array.from({ length: 46 }, () => { const s = 2 + Math.random() * 4; return `<i class="flake" style="left:${Math.random() * 100}%;--z:${s.toFixed(1)}px;--w:${(Math.random() * 60 - 30).toFixed(0)}px;animation-duration:${(17 - s * 2 + Math.random() * 4).toFixed(1)}s;animation-delay:${-(Math.random() * 18).toFixed(1)}s"></i>`; }).join(''),
-};

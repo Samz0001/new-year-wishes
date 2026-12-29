@@ -17,122 +17,67 @@ const STARTERS = [
 ];
 
 /* ---------- the sky ---------- */
-const stage = $('#stage'), panel = $('#panel'), lights = $('#lights'), letter = $('#letter'), glow = $('#glow'), hint = $('#hint'), big = $('#big');
+const stage = $('#stage'), panel = $('#panel'), letter = $('#letter'), glow = $('#glow'), hint = $('#hint'), big = $('#big');
 const fw = new Fireworks($('#sky'), (color, x, y) => {
   glow.style.background = `radial-gradient(circle at ${x}% ${y}%, ${color}, transparent 62%)`;
   glow.animate([{ opacity: .42 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' });
 });
-const stars = new NameStars($('#name'));
 let nav = 0;            // increments on navigation, so a slow reply can't replace a newer page
 let show = 0;           // increments to cancel a running show
-let scene = {};         // what the sky is showing now; laid out again on resize
+let scene = {};         // what the globe is showing now
+let globe = null;       // stays null until globe.js arrives, or for good if 3D is unavailable; every page works without it
 
-$('#stars').innerHTML = Array.from({ length: 90 }, () => `<i style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;--s:${1 + Math.random() * 2}px;animation-delay:${-Math.random() * 5}s"></i>`).join('');
 $('#brand').textContent = `Happy New Year ${YEAR}`;
 
-let dressed = '';
-function dress(design) {
-  const [sky, place] = parts(design), key = sky + place;
-  if (key === dressed) return;
-  stage.className = 'stage ' + sky;
-  $('#fx').innerHTML = FX[sky]; $('#place').innerHTML = PLACES[place][1];
-  if (dressed && !fw.calm) for (const el of [$('#fx'), $('#place')]) el.animate([{ opacity: 0, translate: el.id === 'place' ? '0 40px' : '0' }, { opacity: 1, translate: '0' }], { duration: 600, easing: 'cubic-bezier(.2,.8,.3,1)' });
-  dressed = key;
-}
-
-const lightHtml = (l, tag = 'button') => `<${tag} class="light" ${tag === 'button' ? 'type="button"' : ''} style="--c:${hues(l.colour)[0]};--d:${-(l.seed * 6).toFixed(2)}s">
-  <span class="bob">${shapeSvg(scene.shape)}</span>${l.name ? `<b>${esc(l.name)}</b>` : ''}</${tag}>`;
-
-/* scene: { design, name, items: [{ name, colour, dim, label }], own, onTap }
+/* next: { design, name, items: [{ id, name, colour, dim }] newest first, own, focus, onTap, enter }
    `own` is the large light a friend is writing. */
 function paint(next) {
-  scene = { items: [], ...next, shape: parts(next.design)[2] };
-  dress(scene.design);
-  scene.items = scene.items.slice(0, 40).map((l, i) => ({ ...l, seed: ((i * 2654435761) % 4294967296) / 4294967296 }));
-  lights.innerHTML = scene.items.map(l => lightHtml(l)).join('') + (scene.own ? lightHtml({ ...scene.own, seed: .3 }) : '');
-  [...lights.children].forEach((el, i) => {
-    const l = scene.items[i] || scene.own;
-    if (l.dim) el.classList.add('dim');
-    el.setAttribute('aria-label', l.label || (l.name ? `Wish from ${l.name}` : 'A wish'));
-    el.onclick = () => { poke(el, l.colour); scene.onTap?.(l, el); };
-  });
+  scene = { items: [], ...next };
+  document.body.dataset.sky = parts(scene.design)[0];
+  const light = (l, i) => ({ id: l.id ?? i, name: l.name, hex: hues(l.colour)[0], colour: l.colour, dim: l.dim });
   arrange();
+  globe?.set({ design: parts(scene.design), name: scene.name, items: [...scene.items].reverse().map(light), own: scene.own && light(scene.own, 'own'),
+    focus: scene.focus, enter: scene.enter, onTap: l => { if (l) poke(l); scene.onTap?.(l); } });
 }
+/* Finds the free part of the stage and centres the globe in it. */
+let framed = '';
 function arrange() {
-  const W = stage.clientWidth, H = stage.clientHeight;
-  let y = $('.bar').offsetHeight + 4;
-  const nameH = Math.max(56, Math.min(H * .2, 170));
-  stars.set(scene.name || '', W / 2, y + nameH / 2, Math.min(W * .84, 640), nameH);
-  if (scene.name) y += nameH;
-  if (!big.hidden) { big.style.top = y + 2 + 'px'; y += big.offsetHeight + 8; }
-  const bottom = H * (scene.own ? .56 : .9), n = scene.items.length, zone = Math.max(60, bottom - y), side = W * .04, w = W - side * 2;
-  const els = [...lights.children];
-  if (n) {
-    const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * w / zone * 1.25)))), rows = Math.ceil(n / cols), ch = zone / rows;
-    scene.items.forEach((l, i) => {
-      const row = Math.floor(i / cols), inRow = row === rows - 1 ? n - row * cols : cols, cw = w / inRow;
-      const size = Math.max(16, Math.min(W < 600 ? 62 : 84, (w / cols) * .74, (ch - 24) * .7));
-      const free = [Math.max(0, cw - size * 1.3), Math.max(0, ch - size * 1.33 - 26)];
-      const a = l.seed - .5, b = ((l.seed * 7.31) % 1) - .5;
-      place(els[i], side + cw * (i % cols + .5) + a * free[0] * .8, y + ch * (row + .5) + b * free[1] * .9 - 8, size);
-    });
-  }
-  if (scene.own) place(els[n], W / 2, H * .7, Math.min(104, H * .2));
-  if (document.body.dataset.view === 'open' && n) place(els[0], W / 2, H * .6, Math.min(170, H * .24));
-}
-function place(el, x, y, size) {
-  el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.setProperty('--s', size + 'px');
-  el.classList.toggle('tiny', size < 34);
+  const W = stage.clientWidth, H = stage.clientHeight, view = document.body.dataset.view;
+  const side = getComputedStyle(panel).position === 'relative' && view !== 'open' && W > panel.offsetWidth + 40 ? panel.offsetWidth : 0;
+  let top = $('.bar').offsetHeight + 4, bottom = 66;
+  if (!big.hidden) { big.style.top = top + 'px'; big.style.left = side + 'px'; top += big.offsetHeight + 6; }
+  if (view === 'open') top = H * .4;
+  hint.style.left = (side + W) / 2 + 'px';
+  const px = Math.min(H - top - bottom, (W - side) * .96, 900);
+  globe?.frame((side + W) / 2 / W, (top + (H - bottom - top) / 2) / H, px, !framed || (framed === 'open') !== (view === 'open')); if (globe) framed = view;
 }
 new ResizeObserver(() => { if (scene.design) arrange(); }).observe(stage);
-
-function centre(el) {
-  const s = stage.getBoundingClientRect(), b = el.querySelector('svg').getBoundingClientRect();
-  return [b.left - s.left + b.width / 2, b.top - s.top + b.height / 2];
+function mountGlobe() {
+  try { globe = createGlobe($('#globe'), $('#tags')); } catch (e) { console.warn('3D is unavailable', e); return; }
+  stage.classList.add('ready');
+  if (scene.design) paint({ ...scene, enter: true });
 }
-function poke(el, colour) {
+function poke(l) {
   if (document.body.dataset.view === 'open') return;
-  const [x, y] = centre(el);
-  fw.peony(x, y, hues(colour), .42); sound.fizz(.5);
-  if (!fw.calm) el.firstElementChild.animate([{ rotate: '0deg' }, { rotate: '-13deg' }, { rotate: '10deg' }, { rotate: '-5deg' }, { rotate: '0deg' }], 600);
+  const [x, y] = globe.at(l.id);
+  fw.peony(x, y, hues(l.colour), .42); sound.fizz(.5);
 }
-/* A light drifts up from below into its place. */
-function floatIn(el, delay = 0, big = false) {
-  if (fw.calm) return;
-  el.animate([{ translate: `0 ${stage.clientHeight * (big ? .35 : .5)}px`, scale: big ? 2.1 : .5, opacity: big ? 1 : 0 }, { opacity: 1, offset: .3 }, { translate: '0 0', scale: 1, opacity: 1 }],
-    { duration: big ? 2600 : 1500, delay, easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'backwards' });
-}
-const floatAll = () => [...lights.children].forEach((el, i) => floatIn(el, i * 90));
 
-/* The sky answers a tap with a small firework. */
-stage.addEventListener('click', e => {
-  if (e.target.closest('button, a, .letter')) return;
-  const b = stage.getBoundingClientRect(), all = Object.keys(COLOURS);
-  fw.peony(e.clientX - b.left, e.clientY - b.top, hues(all[Math.floor(Math.random() * all.length)]), .5); sound.fizz(.6);
-});
-stage.addEventListener('pointermove', e => {
-  if (fw.calm || e.pointerType !== 'mouse') return;
-  const b = stage.getBoundingClientRect();
-  stage.style.setProperty('--mx', ((e.clientX - b.left) / b.width - .5).toFixed(3));
-  stage.style.setProperty('--my', ((e.clientY - b.top) / b.height - .5).toFixed(3));
-});
-
-/* Lighting a wish: it climbs, bursts, and the owner's name goes up. False if another view took over. */
-async function fire(wish, el) {
+/* Lighting a wish: it leaves the globe, climbs, bursts, and the owner's name goes up. False if another view took over. */
+async function fire(wish) {
   const id = ++show, live = () => id === show, k = hues(wish.colour);
   fw.clear();
-  const W = stage.clientWidth, H = stage.clientHeight, cx = W / 2, cy = H * .27, [x0, y0] = centre(el);
+  const W = stage.clientWidth, H = stage.clientHeight, cx = W / 2, cy = H * .24;
   hint.textContent = '';
-  if (fw.calm) el.style.visibility = 'hidden';
+  if (fw.calm) globe?.launch(wish.id, 0);
   else {
-    sound.fizz(1);
-    await el.animate([{ scale: 1, filter: 'brightness(1)' }, { scale: 1.14, filter: 'brightness(1.7)' }], { duration: 750, easing: 'ease-in' }).finished;
+    sound.fizz(1); globe?.launch(wish.id, 1.3);
+    await wait(globe ? 1300 : 300);
     if (!live()) return false;
+    const [x, y] = globe ? globe.at(wish.id) : [cx, H];
     sound.whistle(.95);
-    el.animate([{ translate: '0 0', scale: 1.14, filter: 'brightness(1.7)' }, { translate: `0 ${cy - y0}px`, scale: .2, filter: 'brightness(2.4)' }], { duration: 950, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-    await fw.rocket(x0, y0 + 20, cx, cy, .95);
+    await fw.rocket(x, y, cx, cy, .95);
     if (!live()) return false;
-    el.style.visibility = 'hidden';
   }
   sound.boom(); fw.peony(cx, cy, k);
   const w = Math.min(W * .86, 860), h = H * .28;
@@ -210,7 +155,7 @@ let nameHint = '';
 function home() {
   setView('home');
   const me = store.me(), d = { name: nameHint, design: DEFAULT };
-  const draw = () => paint({ design: d.design, name: d.name || 'Your name', items: sample() });
+  const draw = enter => paint({ design: d.design, name: d.name || 'Your name', items: sample(), enter });
   panel.innerHTML = `<form novalidate>
     <h1>Make your sky. Friends fill it with wishes.</h1>
     <p class="lead">Every wish floats up as a light with their name on it. At midnight on 31 December, you light them one by one.</p>
@@ -220,7 +165,7 @@ function home() {
     <p class="error" role="alert"></p>
     <button class="primary">Make my sky</button>
     <a class="quiet" href="${me ? '/me' : '/open'}">${me ? `Go to ${esc(me.name)}’s sky` : 'I have an access code'}</a></form>`;
-  draw(); floatAll(); hint.textContent = 'Tap the sky';
+  draw(true); hint.textContent = 'Drag to turn it';
   const form = panel.querySelector('form'); let own = false;
   const changed = () => { d.design = picked(form); draw(); };
   wireShuffle(form, changed);
@@ -248,7 +193,7 @@ function compose(page) {
   const d = { from: replyFrom ?? (mine ? '' : me?.name ?? ''), message: '', colour: all[Math.floor(Math.random() * all.length)] };
   replyFrom = undefined;
   const others = page.colours.map(colour => ({ colour }));
-  const draw = () => paint({ design: page.design, name: page.name, items: others, own: { name: d.from.trim() || 'You', colour: d.colour } });
+  const draw = enter => paint({ design: page.design, name: page.name, items: others, own: { name: d.from.trim() || 'You', colour: d.colour }, enter });
   panel.innerHTML = `<form novalidate>
     <h1>Send a wish into ${esc(page.name)}’s sky</h1>
     <p class="lead">${isOpen() ? `Only ${esc(page.name)} can read it.` : `Only ${esc(page.name)} can read it, and only after midnight on 31 December.`}</p>
@@ -262,7 +207,7 @@ function compose(page) {
     <button class="primary">Send it up</button>
     ${mine ? '<a class="quiet" href="/me">This is your sky. Go to it</a>' : ''}
   </form>`;
-  draw(); floatAll();
+  draw(true);
   hint.textContent = others.length ? `${others.length}${others.length === 40 ? '+' : ''} ${others.length === 1 ? 'wish' : 'wishes'} up there already` : 'Yours will be the first one up';
   const form = panel.querySelector('form');
   form.oninput = e => { clearError(form, e); d[e.target.name] = e.target.value; if (e.target.name !== 'message') draw(); };
@@ -282,7 +227,7 @@ function sent(page, c, others) {
   setView('sent');
   const me = store.me(); if (!me) nameHint = c.from;
   paint({ design: page.design, name: page.name, items: [{ name: c.from, colour: c.colour }, ...others] });
-  floatIn(lights.firstElementChild, 0, true); sound.whistle(1.4);
+  globe?.arrive(1); sound.whistle(1.4);
   hint.textContent = isOpen() ? '' : 'Sealed until midnight, 31 December';
   panel.innerHTML = `<div><h1>Your wish is in ${esc(page.name)}’s sky</h1>
     <p class="lead">${isOpen() ? 'They can light it now.' : 'They’ll light it when the clock hits 12.'}${me ? '' : ' Now make your own sky and get wishes too.'}</p>
@@ -296,9 +241,9 @@ async function openWish(id) {
   if (!w.message) return go('me');
   setView('open'); panel.innerHTML = '';
   let lit = false;
-  paint({ design: box.design, items: [{ name: w.from, colour: w.colour }], onTap: async (_, el) => {
+  const light = async () => {
     if (lit) return; lit = true;
-    if (!await fire(w, el)) return;
+    if (!await fire(w)) return;
     store.markOpened(id).catch(() => {});
     const next = box.wishes.find(x => !x.opened && x.id !== id);
     letter.innerHTML = `<p class="dear">${esc(w.to)},</p><p class="msg">${esc(w.message)}</p><p class="sign">${esc(w.from)}</p>
@@ -310,8 +255,9 @@ async function openWish(id) {
     if (back) back.onclick = () => { replyFrom = w.to; go(w.fromShare); };
     letter.querySelector('.again').onclick = () => openWish(id);
     $('#live').textContent = `${w.to}, ${w.message} From ${w.from}`;
-  } });
-  floatAll(); hint.textContent = 'Tap to light it';
+  };
+  paint({ design: box.design, name: w.to, items: [w, ...box.wishes.filter(x => x.id !== id)].reverse().map(x => ({ id: x.id, name: x.from, colour: x.colour, dim: x.opened && x.id !== id })), focus: id, onTap: light });
+  hint.innerHTML = '<button type="button">Tap to light it</button>'; hint.firstChild.onclick = light;
 }
 
 /* /shyam once unlocked: your wishes, your link, your code */
@@ -330,7 +276,7 @@ async function mine() {
     <div class="code"><b>${me.code}</b><span>Your access code. Keep it private. To open your sky on any phone, go to <u>${esc(shown + me.slug)}</u> and enter it.</span></div>
     <details><summary>Customise your sky</summary><form class="redesign">${designer(box.design)}<p class="error" role="alert"></p></form></details>
     <button class="quiet lock" type="button">Lock on this device</button></div>`;
-  fill(box, me); floatAll();
+  fill(box, me, true);
 
   const copy = panel.querySelector('.copy');
   copy.onclick = async () => {
@@ -354,27 +300,27 @@ async function mine() {
     if (at !== nav || !fresh || fresh.wishes.length <= mineCount) return;
     const added = fresh.wishes.length - mineCount;
     Object.assign(box, { wishes: fresh.wishes, open: fresh.open }); fill(box, me);
-    [...lights.children].slice(0, added).forEach((el, i) => floatIn(el, i * 300, true));
+    globe?.arrive(added);
     sound.whistle(1.2);
   }, 20000);
 }
-function fill(box, me) {
+function fill(box, me, enter) {
   const list = box.wishes, n = mineCount = list.length;
   panel.querySelector('h1').textContent = n ? `${n} ${n === 1 ? 'wish' : 'wishes'} in your sky, ${me.name}` : `${me.name}, your sky is ready`;
   const ul = panel.querySelector('.list'); ul.hidden = !n;
   const shape = parts(box.design)[2];
   ul.innerHTML = list.map(w => `<li><a style="--c:${hues(w.colour)[0]}" ${box.open ? `href="/w-${w.id}"` : ''}>${shapeSvg(shape)}<b>${esc(w.from)}</b><span>${!box.open ? 'Sealed' : w.opened ? 'Opened' : 'Not lit yet'}</span></a></li>`).join('');
   hint.textContent = !n ? 'Waiting for the first wish' : box.open ? 'Tap a wish to light it' : 'Sealed until midnight';
-  paint({ design: box.design, name: me.name,
-    items: list.map(w => ({ name: w.from, colour: w.colour, id: w.id, dim: w.opened, label: `Wish from ${w.from}, ${!box.open ? 'sealed' : w.opened ? 'opened' : 'not lit yet'}` })),
-    onTap: l => { if (box.open) go('w-' + l.id); else hint.textContent = `${l.name}’s wish opens at midnight`; } });
+  paint({ design: box.design, name: me.name, enter,
+    items: list.map(w => ({ name: w.from, colour: w.colour, id: w.id, dim: w.opened })),
+    onTap: l => { if (!l) return; if (box.open) go('w-' + l.id); else hint.textContent = `${l.name}’s wish opens at midnight`; } });
 }
 
 async function unlock(slug) {
   const n = ++nav, p = slug && await store.getPage(slug); if (n !== nav) return;
   if (slug && !p) return missing();
   setView('unlock');
-  paint({ design: p ? p.design : DEFAULT, name: p ? p.name : 'Your sky' }); hint.textContent = 'Locked';
+  paint({ design: p ? p.design : DEFAULT, name: p ? p.name : '', enter: true }); hint.textContent = 'Locked';
   panel.innerHTML = `<form novalidate><h1>${p ? `Open ${esc(p.name)}’s sky` : 'Go to your sky'}</h1>
     <p class="lead">${isOpen() ? 'Use the access code you got when you made your sky.' : 'Use your access code. Wishes stay sealed until midnight on 31 December.'}</p>
     ${p ? `<input type="hidden" name="slug" value="${esc(p.slug)}">` : `<label>Your sky link<div class="slug"><span>${esc(shown)}</span><input name="slug" maxlength="24" autocapitalize="none" autocomplete="username" spellcheck="false"></div></label>`}
@@ -441,3 +387,4 @@ let wasOpen = isOpen();
   if (s) setTimeout(tick, 1000 - Date.now() % 1000);
 })();
 route();
+$('#globe-js').onload = mountGlobe; if (window.createGlobe) mountGlobe();

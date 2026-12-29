@@ -7,7 +7,7 @@
 <meta name="description" content="Make your sky, let friends fill it with New Year wishes, and light them all at midnight.">
 <meta property="og:title" content="Send a New Year wish into the sky">
 <meta property="og:description" content="Pick a colour, write your wish, and watch it float up. It opens at midnight on 31 December.">
-<meta name="theme-color" content="#0a1130">
+<meta name="theme-color" content="#cdd6f5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23101a44'/%3E%3Cpath d='M9 7q7-4 14 0l3 17q-10 5-20 0z' fill='%23ffb51f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,21 +16,17 @@
 </head>
 <body data-view="home">
 <main id="app">
-  <section class="stage midnight" id="stage" aria-label="The sky">
-    <div class="stars" id="stars" aria-hidden="true"></div>
-    <div class="fx" id="fx" aria-hidden="true"></div>
-    <div class="moon" aria-hidden="true"></div>
+  <a class="brand" id="brand" href="/">Happy New Year</a>
+  <section class="stage" id="stage" aria-label="The sky">
+    <canvas id="globe" aria-hidden="true"></canvas>
     <div class="glow" id="glow"></div>
-    <canvas id="name" aria-hidden="true"></canvas>
-    <svg class="place" id="place" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
     <canvas id="sky" aria-hidden="true"></canvas>
     <header class="bar">
-      <a class="brand" id="brand" href="/">Happy New Year</a>
       <span class="count" id="count"></span>
       <button class="sound" id="sound" type="button" aria-pressed="true">Sound on</button>
     </header>
     <div class="big" id="big" role="timer" aria-label="Time until your sky opens" hidden></div>
-    <div class="lights" id="lights"></div>
+    <div class="tags" id="tags" aria-hidden="true"></div>
     <p class="hint" id="hint" aria-live="polite"></p>
     <div class="letter" id="letter" hidden></div>
     <p class="sr" id="live" aria-live="polite"></p>
@@ -40,6 +36,7 @@
 <script src="store.js"></script>
 <script src="fireworks.js"></script>
 <script src="scenery.js"></script>
+<script id="globe-js" src="globe.js" async></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -120,42 +120,6 @@ async function textPoints(str, maxW, maxH, dots) {
   return { pts, step, w: o.width, h: o.height };
 }
 
-/* The owner's name written in stars. Changing it makes the stars travel to their new places. */
-class NameStars {
-  constructor(canvas) {
-    this.c = canvas; this.x = canvas.getContext('2d'); this.p = []; this.job = 0; this.last = 0;
-    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const loop = t => { if (t - this.last > 30) { this.draw(t); this.last = t; } requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
-  }
-  async set(str, cx, cy, maxW, maxH) {
-    const job = ++this.job, b = this.c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
-    const { pts, step, w, h } = str ? await textPoints(str, maxW, maxH, 1100) : { pts: [], step: 3, w: 0, h: 0 };
-    if (job !== this.job) return;
-    if (this.c.width !== Math.round(b.width * d) || this.c.height !== Math.round(b.height * d)) { this.c.width = Math.round(b.width * d); this.c.height = Math.round(b.height * d); }
-    this.d = d; this.size = Math.min(step * .42, 2.2);
-    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
-    const jit = () => (Math.random() - .5) * step * .3;
-    this.p = pts.map(([x, y], i) => {
-      const o = this.p[i] || { x: Math.random() * b.width, y: Math.random() * b.height * .7, s: Math.random() * 6.28, k: .5 + Math.random() };
-      return { ...o, tx: cx - w / 2 + x + jit(), ty: cy - h / 2 + y + jit() };
-    });
-    if (this.calm) this.p.forEach(o => { o.x = o.tx; o.y = o.ty; });
-  }
-  draw(t) {
-    const x = this.x; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.c.width, this.c.height);
-    if (!this.p.length) return;
-    x.scale(this.d, this.d); x.fillStyle = '#fff3cf';
-    for (const o of this.p) {
-      o.x += (o.tx - o.x) * .09; o.y += (o.ty - o.y) * .09;
-      const tw = this.calm ? .9 : .78 + .22 * Math.sin(t / 420 * o.k + o.s), r = this.size * (.75 + .3 * tw * o.k);
-      x.globalAlpha = tw; x.beginPath(); x.arc(o.x, o.y, r, 0, 6.283); x.fill();
-      if (o.k > 1.46 && tw > .86) { x.globalAlpha = (tw - .86) * 6; x.fillRect(o.x - r * 4, o.y - .4, r * 8, .8); x.fillRect(o.x - .4, o.y - r * 4, .8, r * 8); }
-    }
-    x.globalAlpha = 1;
-  }
-}
-
 const sound = {
   on: true, ctx: null,
   wake() {
